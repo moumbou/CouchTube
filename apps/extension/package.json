@@ -1,6 +1,6 @@
 {
   "name": "@couchtube/extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "The Chrome extension (Manifest V3, no build step). Load this folder unpacked, or run `pnpm build` to get the zip for the Chrome Web Store.",
   "scripts": {

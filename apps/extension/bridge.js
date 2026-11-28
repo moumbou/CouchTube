@@ -16,6 +16,25 @@
   const hasApi = (p) => p && typeof p.getPlayerState === 'function' && typeof p.seekTo === 'function';
   const click = (sel) => { const el = document.querySelector(sel); if (el) { el.click(); return true; } return false; };
 
+  // ---- skip ad ----
+  // YouTube keeps the skip button in the DOM during the whole ad; while the countdown runs it is
+  // hidden or disabled, and a bare .click() on it does nothing. Only report / press a button that
+  // is really visible and enabled, and send a full pointer sequence (the modern button listens to
+  // pointer events, not just click).
+  const SKIP_SEL = '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-slot button';
+  const isPressable = (el) => {
+    if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return false;
+    const s = getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && s.pointerEvents !== 'none' && +s.opacity > 0;
+  };
+  const skipButton = () => [...document.querySelectorAll(SKIP_SEL)].find(isPressable) || null;
+  const press = (el) => {
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+      el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+  };
+
   function videoIdFromUrl() {
     const u = new URL(location.href);
     if (u.pathname === '/watch') return u.searchParams.get('v');
@@ -61,7 +80,7 @@
       fullscreen: !!document.fullscreenElement || isFakeFs(),
       liked: likeBtn ? likeBtn.getAttribute('aria-pressed') === 'true' : null,
       ad: !!(p && p.classList.contains('ad-showing')),
-      canSkip: !!document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern'),
+      canSkip: !!skipButton(),
       captions: (() => { const b = document.querySelector('.ytp-subtitles-button'); return b ? b.getAttribute('aria-pressed') === 'true' : null; })(),
     };
   }
@@ -170,7 +189,7 @@
       case 'replay': api ? (p.seekTo(0, true), p.playVideo()) : (v && (v.currentTime = 0, v.play().catch(() => {}))); break;
       case 'autoplay': click('.ytp-autonav-toggle-button'); break;
       case 'like': click('like-button-view-model button, #segmented-like-button button, ytd-toggle-button-renderer#like-button button'); break;
-      case 'skipAd': click('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern') || notice('No skippable ad right now.'); break;
+      case 'skipAd': { const b = skipButton(); if (b) press(b); else notice('No skippable ad right now.'); break; }
       case 'goLive':
         if (!click('.ytp-live-badge')) { if (api) p.seekTo(p.getDuration(), true); else if (v) v.currentTime = v.duration; }
         break;

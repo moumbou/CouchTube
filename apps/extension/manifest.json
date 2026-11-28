@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "CouchTube: phone remote for YouTube",
   "short_name": "CouchTube",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Scan a QR code and control YouTube on this computer from your phone: play, seek, volume, search, up next, sleep timer. No app.",
   "homepage_url": "https://couchtube.app",
   "minimum_chrome_version": "116",

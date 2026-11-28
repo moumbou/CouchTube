@@ -23,7 +23,7 @@ const fakeWatch = (id, title) => `<!doctype html><html><head><title>${title} - Y
 </div>
 <button class="ytp-subtitles-button" aria-pressed="false" onclick="this.setAttribute('aria-pressed', this.getAttribute('aria-pressed')==='true'?'false':'true')"></button>
 <like-button-view-model><button aria-pressed="false" onclick="this.setAttribute('aria-pressed', this.getAttribute('aria-pressed')==='true'?'false':'true')">Like</button></like-button-view-model>
-<button class="ytp-skip-ad-button" onclick="window.__skipped=true"></button>
+<button class="ytp-skip-ad-button" disabled onclick="window.__skipped=true">Skip</button>
 <script>
   const p = document.getElementById('movie_player');
   let t = 42, playing = true, vol = 80, muted = false, rate = 1;
@@ -55,8 +55,10 @@ process.on('exit', () => { try { relay?.kill(); } catch {} });
   await sleep(700);
 
   // 2. browser with extension
+  // Uses Playwright's bundled Chromium (pnpm exec playwright install chromium) unless CHROME_PATH points at a browser.
   const ctx = await chromium.launchPersistentContext('', {
-    executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', headless: true, args0: null,
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
+    headless: true,
     args: ['--headless=new', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
   });
   // fake youtube.com
@@ -128,9 +130,14 @@ process.on('exit', () => { try { relay?.kill(); } catch {} });
   assert.strictEqual(await phone.textContent('#likeBtn'), '♥ Liked');
   await yt.evaluate(() => document.getElementById('movie_player').classList.add('ad-showing'));
   await phone.waitForSelector('#ad.show', { timeout: 3000 });
+  // during the countdown the skip button exists but is disabled: the phone must not offer it
+  await sleep(1200);
+  assert.ok(await phone.$eval('#skipAd', (b) => b.classList.contains('hidden')), 'skip button hidden while the ad is not skippable yet');
+  await yt.evaluate(() => { document.querySelector('.ytp-skip-ad-button').disabled = false; });
+  await phone.waitForSelector('#skipAd:not(.hidden)', { timeout: 3000 });
   await phone.click('#skipAd');
   await sleep(300);
-  assert.strictEqual(await yt.evaluate(() => window.__skipped), true, 'skip ad clicked');
+  assert.strictEqual(await yt.evaluate(() => window.__skipped), true, 'skip ad clicked once the button became pressable');
   await yt.evaluate(() => document.getElementById('movie_player').classList.remove('ad-showing'));
   await phone.waitForFunction(() => !document.getElementById('ad').classList.contains('show'), null, { timeout: 3000 });
   console.log('✓ seek / pause / rate / mute / volume / captions / like / skip-ad all reached the page');
